@@ -78,6 +78,8 @@ model Company {
   updatedAt DateTime @updatedAt
 
   memberships CompanyMembership[]
+  settings        CompanySettings?
+  rolePermissions CompanyRolePermission[]
 }
 
 model CompanyMembership {
@@ -90,7 +92,8 @@ model CompanyMembership {
   updatedAt DateTime         @updatedAt
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company             Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  permissionOverrides MembershipPermission[]
 
   @@unique([companyId, userId])
   @@index([userId])
@@ -108,4 +111,66 @@ enum MembershipStatus {
   ACTIVE
   INACTIVE
   SUSPENDED
+}
+
+
+model CompanySettings {
+  id             String         @id @default(cuid())
+  companyId      String         @unique
+  permissionMode PermissionMode @default(SIMPLE)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+model Permission {
+  id         String   @id @default(cuid())
+  moduleCode String
+  action     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  roleAssignments CompanyRolePermission[]
+  membershipOverrides MembershipPermission[]
+
+  @@unique([moduleCode, action])
+  @@index([moduleCode])
+}
+
+model CompanyRolePermission {
+  id           String      @id @default(cuid())
+  companyId    String
+  role         CompanyRole
+  permissionId String
+  enabled      Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, role, permissionId])
+  @@index([companyId, role])
+  @@index([permissionId])
+}
+
+model MembershipPermission {
+  id           String   @id @default(cuid())
+  membershipId String
+  permissionId String
+  allowed      Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  membership CompanyMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  permission Permission        @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, permissionId])
+  @@index([permissionId])
+}
+
+enum PermissionMode {
+  SIMPLE
+  ADVANCED
 }
