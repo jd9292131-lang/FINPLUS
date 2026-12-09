@@ -4,7 +4,6 @@ import {
   type AuthorizationContext,
   type PermissionRequest,
 } from "@/core/permissions";
-
 import type { CompanyRole } from "@/core/permissions";
 
 export type ProtectedMembershipOperation =

@@ -16,9 +16,34 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  sessions    Session[]
-  accounts    Account[]
-  memberships CompanyMembership[]
+  sessions                 Session[]
+  accounts                 Account[]
+  memberships              CompanyMembership[]
+  securityEvents           SecurityEvent[]
+  createdDataImports       DataImportBatch[]            @relation("DataImportCreator")
+  revisedDataImports       DataImportBatchRevision[]    @relation("DataImportRevisionActor")
+  createdDataRecords       CompanyDataRecord[]          @relation("DataRecordCreator")
+  correctedDataRecords     CompanyDataRecordHistory[]   @relation("DataRecordHistoryActor")
+  createdFinancialEntries  FinancialEntry[]             @relation("FinancialEntryCreator")
+  revisedFinancialEntries  FinancialEntryRevision[]     @relation("FinancialEntryRevisionActor")
+  createdTreasuryAccounts  TreasuryAccount[]            @relation("TreasuryAccountCreator")
+  revisedTreasuryAccounts  TreasuryAccountRevision[]    @relation("TreasuryAccountRevisionActor")
+  createdTreasuryMovements TreasuryMovement[]           @relation("TreasuryMovementCreator")
+  revisedTreasuryMovements TreasuryMovementRevision[]   @relation("TreasuryMovementRevisionActor")
+  createdCustomers         CommercialCustomer[]         @relation("CustomerCreator")
+  revisedCustomers         CommercialCustomerRevision[] @relation("CustomerRevisionActor")
+  createdSales             Sale[]                       @relation("SaleCreator")
+  revisedSales             SaleRevision[]               @relation("SaleRevisionActor")
+  createdProducts          Product[]                    @relation("ProductCreator")
+  revisedProducts          ProductRevision[]            @relation("ProductRevisionActor")
+  stockMovements           StockMovement[]              @relation("StockMovementActor")
+  createdEmployees         Employee[]                   @relation("EmployeeCreator")
+  revisedEmployees         EmployeeRevision[]           @relation("EmployeeRevisionActor")
+  createdDepartments       Department[]                 @relation("DepartmentCreator")
+  revisedDepartments       DepartmentRevision[]         @relation("DepartmentRevisionActor")
+  createdJobPositions      JobPosition[]                @relation("JobPositionCreator")
+  revisedJobPositions      JobPositionRevision[]        @relation("JobPositionRevisionActor")
+  remunerationRecords      EmployeeRemuneration[]       @relation("EmployeeRemunerationActor")
 }
 
 model Session {
@@ -68,18 +93,79 @@ model Verification {
 }
 
 model Company {
-  id        String   @id @default(cuid())
-  name      String
-  taxNumber String?  @unique
-  email     String?
-  phone     String?
-  address   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                 String        @id @default(cuid())
+  name               String
+  legalName          String?
+  taxNumber          String?       @unique
+  entityType         String?
+  activityStartDate  DateTime?     @db.Date
+  logoDataUrl        String?       @db.Text
+  website            String?
+  email              String?
+  phone              String?
+  employeeCount      Int?
+  annualTurnover     Decimal?      @db.Decimal(24, 8)
+  totalAssets        Decimal?      @db.Decimal(24, 8)
+  sizeClassification String?
+  status             CompanyStatus @default(DRAFT)
+  address            String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
-  memberships CompanyMembership[]
-  settings        CompanySettings?
-  rolePermissions CompanyRolePermission[]
+  memberships                 CompanyMembership[]
+  settings                    CompanySettings?
+  rolePermissions             CompanyRolePermission[]
+  securityEvents              SecurityEvent[]
+  location                    CompanyLocation?
+  activities                  CompanyActivity[]
+  modules                     CompanyModule[]
+  dataSources                 CompanyDataSource[]
+  dataAvailability            CompanyDataAvailability[]
+  goals                       CompanyGoal[]
+  onboarding                  CompanyOnboarding?
+  dataImportBatches           DataImportBatch[]
+  dataImportRevisions         DataImportBatchRevision[]
+  dataRecords                 CompanyDataRecord[]
+  dataRecordHistories         CompanyDataRecordHistory[]
+  financialEntries            FinancialEntry[]
+  financialEntryRevisions     FinancialEntryRevision[]
+  treasuryAccounts            TreasuryAccount[]
+  treasuryAccountRevisions    TreasuryAccountRevision[]
+  commercialCustomers         CommercialCustomer[]
+  commercialCustomerRevisions CommercialCustomerRevision[]
+  sales                       Sale[]
+  saleRevisions               SaleRevision[]
+  treasuryMovements           TreasuryMovement[]
+  treasuryMovementRevisions   TreasuryMovementRevision[]
+  products                    Product[]
+  productRevisions            ProductRevision[]
+  stockMovements              StockMovement[]
+  employees                   Employee[]
+  employeeRevisions           EmployeeRevision[]
+  departments                 Department[]
+  departmentRevisions         DepartmentRevision[]
+  jobPositions                JobPosition[]
+  jobPositionRevisions        JobPositionRevision[]
+  employeeRemunerations       EmployeeRemuneration[]
+}
+
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  companyId String?
+  eventType String
+  result    String
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([eventType, createdAt])
 }
 
 model CompanyMembership {
@@ -91,8 +177,8 @@ model CompanyMembership {
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  company             Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user                User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company             Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
   permissionOverrides MembershipPermission[]
 
   @@unique([companyId, userId])
@@ -113,15 +199,690 @@ enum MembershipStatus {
   SUSPENDED
 }
 
-
 model CompanySettings {
-  id             String         @id @default(cuid())
-  companyId      String         @unique
-  permissionMode PermissionMode @default(SIMPLE)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id                  String         @id @default(cuid())
+  companyId           String         @unique
+  permissionMode      PermissionMode @default(SIMPLE)
+  primaryCurrency     String         @default("AOA")
+  secondaryCurrencies String[]       @default([])
+  fiscalYearStart     DateTime?      @db.Date
+  fiscalYearEnd       DateTime?      @db.Date
+  timezone            String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+model CompanyLocation {
+  id           String   @id @default(cuid())
+  companyId    String   @unique
+  province     String?
+  municipality String?
+  commune      String?
+  address      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+model CompanyActivity {
+  id                 String   @id @default(cuid())
+  companyId          String
+  sector             String
+  activityName       String
+  classificationCode String?
+  isPrimary          Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, isPrimary])
+}
+
+model CompanyModule {
+  id         String   @id @default(cuid())
+  companyId  String
+  moduleName String
+  enabled    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, moduleName])
+  @@index([companyId, enabled])
+}
+
+model CompanyDataSource {
+  id          String   @id @default(cuid())
+  companyId   String
+  sourceType  String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, sourceType])
+}
+
+model CompanyDataAvailability {
+  id        String                 @id @default(cuid())
+  companyId String
+  dataType  String
+  status    DataAvailabilityStatus
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, dataType])
+}
+
+model CompanyGoal {
+  id             String   @id @default(cuid())
+  companyId      String
+  indicatorLabel String
+  kpiCode        String?
+  targetValue    Decimal  @db.Decimal(24, 8)
+  period         String
+  startDate      DateTime @db.Date
+  endDate        DateTime @db.Date
+  status         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, startDate, endDate])
+}
+
+model CompanyOnboarding {
+  id                   String                  @id @default(cuid())
+  companyId            String                  @unique
+  currentStep          CompanyOnboardingStep   @default(IDENTIFICATION)
+  completedSteps       CompanyOnboardingStep[] @default([])
+  completionPercentage Int                     @default(0)
+  completedAt          DateTime?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+model DataImportBatch {
+  id               String           @id @default(cuid())
+  companyId        String
+  createdById      String?
+  dataType         String
+  sourceType       String
+  fileFormat       String?
+  originalFileName String?
+  fileSha256       String?
+  sheetName        String?
+  periodStart      DateTime?        @db.Date
+  periodEnd        DateTime?        @db.Date
+  headers          Json
+  sourceRows       Json
+  stagedRows       Json
+  sourceRowNumbers Int[]            @default([])
+  fieldMappings    Json             @default("[]")
+  validationReport Json?
+  status           DataImportStatus @default(DRAFT)
+  rowCount         Int              @default(0)
+  validCount       Int              @default(0)
+  warningCount     Int              @default(0)
+  invalidCount     Int              @default(0)
+  version          Int              @default(1)
+  confirmedAt      DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  company   Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator   User?                     @relation("DataImportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  records   CompanyDataRecord[]
+  revisions DataImportBatchRevision[]
+
+  @@index([companyId, createdAt])
+  @@index([companyId, status])
+  @@index([companyId, dataType, periodStart])
+}
+
+model DataImportBatchRevision {
+  id               String   @id @default(cuid())
+  companyId        String
+  batchId          String
+  actorId          String?
+  version          Int
+  reason           String
+  beforeMappings   Json
+  afterMappings    Json
+  beforeStagedRows Json
+  afterStagedRows  Json
+  createdAt        DateTime @default(now())
+
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  batch   DataImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  actor   User?           @relation("DataImportRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([batchId, version])
+  @@index([companyId, batchId, createdAt])
+}
+
+model CompanyDataRecord {
+  id                   String               @id @default(cuid())
+  companyId            String
+  batchId              String
+  createdById          String?
+  dataType             String
+  sourceType           String
+  periodStart          DateTime?            @db.Date
+  periodEnd            DateTime?            @db.Date
+  sourceRow            Int
+  payload              Json
+  sourceData           Json
+  fieldMappings        Json
+  validationStatus     DataValidationStatus
+  validationIssues     Json
+  duplicateFingerprint String
+  version              Int                  @default(1)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  company Company                    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  batch   DataImportBatch            @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  creator User?                      @relation("DataRecordCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  history CompanyDataRecordHistory[]
+
+  @@unique([batchId, sourceRow])
+  @@index([companyId, dataType, periodStart])
+  @@index([companyId, duplicateFingerprint])
+  @@index([companyId, validationStatus, createdAt])
+}
+
+model CompanyDataRecordHistory {
+  id                     String               @id @default(cuid())
+  companyId              String
+  recordId               String
+  actorId                String?
+  version                Int
+  reason                 String
+  beforePayload          Json
+  afterPayload           Json
+  beforeValidationStatus DataValidationStatus
+  afterValidationStatus  DataValidationStatus
+  beforeValidationIssues Json
+  afterValidationIssues  Json
+  createdAt              DateTime             @default(now())
+
+  company Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  record  CompanyDataRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  actor   User?             @relation("DataRecordHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([recordId, version])
+  @@index([companyId, recordId, createdAt])
+}
+
+model FinancialEntry {
+  id                   String               @id @default(cuid())
+  companyId            String
+  createdById          String?
+  entryType            FinancialEntryType
+  status               FinancialEntryStatus @default(ACTIVE)
+  description          String
+  amount               Decimal              @db.Decimal(24, 8)
+  currencyCode         String
+  occurredOn           DateTime             @db.Date
+  sourceType           String               @default("Registos manuais")
+  classification       String?
+  counterpartyLabel    String?
+  externalReference    String?
+  duplicateFingerprint String
+  version              Int                  @default(1)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator   User?                    @relation("FinancialEntryCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  revisions FinancialEntryRevision[]
+
+  @@unique([companyId, duplicateFingerprint])
+  @@index([companyId, occurredOn, entryType])
+  @@index([companyId, status, occurredOn])
+}
+
+model FinancialEntryRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  entryId        String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  entry   FinancialEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  actor   User?          @relation("FinancialEntryRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([entryId, version])
+  @@index([companyId, entryId, createdAt])
+}
+
+model TreasuryAccount {
+  id              String              @id @default(cuid())
+  companyId       String
+  createdById     String?
+  accountType     TreasuryAccountType
+  name            String
+  institutionName String?
+  currencyCode    String
+  isActive        Boolean             @default(true)
+  version         Int                 @default(1)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  company   Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator   User?                     @relation("TreasuryAccountCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  movements TreasuryMovement[]
+  revisions TreasuryAccountRevision[]
+
+  @@unique([companyId, name])
+  @@index([companyId, accountType, isActive])
+}
+
+model TreasuryAccountRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  accountId      String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account TreasuryAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  actor   User?           @relation("TreasuryAccountRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, version])
+  @@index([companyId, accountId, createdAt])
+}
+
+model TreasuryMovement {
+  id                   String                    @id @default(cuid())
+  companyId            String
+  accountId            String
+  createdById          String?
+  direction            TreasuryMovementDirection
+  status               TreasuryMovementStatus    @default(POSTED)
+  description          String
+  amount               Decimal                   @db.Decimal(24, 8)
+  currencyCode         String
+  occurredOn           DateTime                  @db.Date
+  sourceType           String                    @default("Registos manuais")
+  externalReference    String?
+  duplicateFingerprint String
+  version              Int                       @default(1)
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  company   Company                    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account   TreasuryAccount            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  creator   User?                      @relation("TreasuryMovementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  revisions TreasuryMovementRevision[]
+
+  @@unique([companyId, duplicateFingerprint])
+  @@index([companyId, occurredOn, direction])
+  @@index([accountId, occurredOn, status])
+}
+
+model TreasuryMovementRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  movementId     String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company  Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  movement TreasuryMovement @relation(fields: [movementId], references: [id], onDelete: Cascade)
+  actor    User?            @relation("TreasuryMovementRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([movementId, version])
+  @@index([companyId, movementId, createdAt])
+}
+
+model CommercialCustomer {
+  id                   String                   @id @default(cuid())
+  companyId            String
+  createdById          String?
+  name                 String
+  identificationType   String?
+  identificationNumber String?
+  email                String?
+  phone                String?
+  address              String?
+  classification       String?
+  status               CommercialCustomerStatus @default(ACTIVE)
+  duplicateFingerprint String
+  version              Int                      @default(1)
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  company   Company                      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator   User?                        @relation("CustomerCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  sales     Sale[]
+  revisions CommercialCustomerRevision[]
+
+  @@unique([companyId, duplicateFingerprint])
+  @@index([companyId, name])
+  @@index([companyId, status, name])
+}
+
+model CommercialCustomerRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  customerId     String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company  Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer CommercialCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  actor    User?              @relation("CustomerRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([customerId, version])
+  @@index([companyId, customerId, createdAt])
+}
+
+model Sale {
+  id                   String     @id @default(cuid())
+  companyId            String
+  customerId           String?
+  createdById          String?
+  occurredOn           DateTime   @db.Date
+  currencyCode         String
+  status               SaleStatus @default(ACTIVE)
+  description          String?
+  externalReference    String?
+  sourceType           String     @default("Registos manuais")
+  subtotal             Decimal    @db.Decimal(24, 8)
+  discountTotal        Decimal    @db.Decimal(24, 8)
+  totalAmount          Decimal    @db.Decimal(24, 8)
+  duplicateFingerprint String
+  version              Int        @default(1)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer  CommercialCustomer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  creator   User?               @relation("SaleCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  items     SaleItem[]
+  revisions SaleRevision[]
+
+  @@unique([companyId, duplicateFingerprint])
+  @@index([companyId, occurredOn, status])
+  @@index([companyId, customerId, occurredOn])
+}
+
+model SaleItem {
+  id          String  @id @default(cuid())
+  saleId      String
+  productId   String?
+  description String
+  quantity    Decimal @db.Decimal(24, 8)
+  unitPrice   Decimal @db.Decimal(24, 8)
+  discount    Decimal @default(0) @db.Decimal(24, 8)
+  lineTotal   Decimal @db.Decimal(24, 8)
+  sortOrder   Int     @default(0)
+
+  sale    Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([saleId, sortOrder])
+  @@index([productId])
+}
+
+model SaleRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  saleId         String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  actor   User?   @relation("SaleRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([saleId, version])
+  @@index([companyId, saleId, createdAt])
+}
+
+model Product {
+  id            String        @id @default(cuid())
+  companyId     String
+  createdById   String?
+  name          String
+  sku           String?
+  description   String?
+  unitCost      Decimal       @db.Decimal(24, 8)
+  unitPrice     Decimal       @db.Decimal(24, 8)
+  stockQuantity Decimal       @default(0) @db.Decimal(24, 8)
+  status        ProductStatus @default(ACTIVE)
+  version       Int           @default(1)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  company        Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator        User?             @relation("ProductCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  revisions      ProductRevision[]
+  stockMovements StockMovement[]
+  saleItems      SaleItem[]
+
+  @@unique([companyId, sku])
+  @@index([companyId, status, name])
+  @@index([companyId, name])
+}
+
+model ProductRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  productId      String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  actor   User?   @relation("ProductRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, version])
+  @@index([companyId, productId, createdAt])
+}
+
+model StockMovement {
+  id             String            @id @default(cuid())
+  companyId      String
+  productId      String
+  actorId        String?
+  occurredOn     DateTime          @db.Date
+  type           StockMovementType
+  quantity       Decimal           @db.Decimal(24, 8)
+  unitCost       Decimal           @db.Decimal(24, 8)
+  quantityBefore Decimal           @db.Decimal(24, 8)
+  quantityAfter  Decimal           @db.Decimal(24, 8)
+  reason         String
+  referenceType  String?
+  referenceId    String?
+  createdAt      DateTime          @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  actor   User?   @relation("StockMovementActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, occurredOn, createdAt])
+  @@index([companyId, productId, occurredOn])
+  @@index([referenceType, referenceId])
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  companyId   String
+  createdById String?
+  name        String
+  description String?
+  status      HrStatus @default(ACTIVE)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company   Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator   User?                @relation("DepartmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  employees Employee[]
+  revisions DepartmentRevision[]
+
+  @@unique([companyId, name])
+  @@index([companyId, status, name])
+}
+
+model DepartmentRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  departmentId   String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company    Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  actor      User?      @relation("DepartmentRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([departmentId, version])
+  @@index([companyId, departmentId, createdAt])
+}
+
+model JobPosition {
+  id          String   @id @default(cuid())
+  companyId   String
+  createdById String?
+  name        String
+  description String?
+  status      HrStatus @default(ACTIVE)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company   Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator   User?                 @relation("JobPositionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  employees Employee[]
+  revisions JobPositionRevision[]
+
+  @@unique([companyId, name])
+  @@index([companyId, status, name])
+}
+
+model JobPositionRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  jobPositionId  String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  jobPosition JobPosition @relation(fields: [jobPositionId], references: [id], onDelete: Cascade)
+  actor       User?       @relation("JobPositionRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([jobPositionId, version])
+  @@index([companyId, jobPositionId, createdAt])
+}
+
+model Employee {
+  id            String   @id @default(cuid())
+  companyId     String
+  createdById   String?
+  departmentId  String?
+  jobPositionId String?
+  name          String
+  email         String?
+  phone         String?
+  status        HrStatus @default(ACTIVE)
+  version       Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company       Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator       User?                  @relation("EmployeeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  department    Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  jobPosition   JobPosition?           @relation(fields: [jobPositionId], references: [id], onDelete: SetNull)
+  revisions     EmployeeRevision[]
+  remunerations EmployeeRemuneration[]
+
+  @@index([companyId, status, name])
+  @@index([companyId, departmentId, name])
+  @@index([companyId, jobPositionId, name])
+}
+
+model EmployeeRevision {
+  id             String   @id @default(cuid())
+  companyId      String
+  employeeId     String
+  actorId        String?
+  version        Int
+  reason         String
+  beforeSnapshot Json
+  afterSnapshot  Json
+  createdAt      DateTime @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  actor    User?    @relation("EmployeeRevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([employeeId, version])
+  @@index([companyId, employeeId, createdAt])
+}
+
+model EmployeeRemuneration {
+  id            String   @id @default(cuid())
+  companyId     String
+  employeeId    String
+  actorId       String?
+  amount        Decimal  @db.Decimal(24, 8)
+  currencyCode  String
+  effectiveDate DateTime @db.Date
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  actor    User?    @relation("EmployeeRemunerationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, employeeId, effectiveDate])
 }
 
 model Permission {
@@ -131,7 +892,7 @@ model Permission {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  roleAssignments CompanyRolePermission[]
+  roleAssignments     CompanyRolePermission[]
   membershipOverrides MembershipPermission[]
 
   @@unique([moduleCode, action])
@@ -173,4 +934,99 @@ model MembershipPermission {
 enum PermissionMode {
   SIMPLE
   ADVANCED
+}
+
+enum FinancialEntryType {
+  REVENUE
+  COST
+  EXPENSE
+}
+
+enum FinancialEntryStatus {
+  ACTIVE
+  VOIDED
+}
+
+enum TreasuryAccountType {
+  CASH
+  BANK
+}
+
+enum TreasuryMovementDirection {
+  INFLOW
+  OUTFLOW
+}
+
+enum TreasuryMovementStatus {
+  POSTED
+  VOIDED
+}
+
+enum CommercialCustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum SaleStatus {
+  ACTIVE
+  VOIDED
+}
+
+enum HrStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum StockMovementType {
+  ENTRY
+  EXIT
+  SALE
+  SALE_REVERSAL
+}
+
+enum CompanyStatus {
+  DRAFT
+  ONBOARDING
+  CONFIGURADA
+  AGUARDA_DADOS
+  ACTIVA
+}
+
+enum CompanyOnboardingStep {
+  IDENTIFICATION
+  ACTIVITY
+  DIMENSION
+  LOCATION
+  FINANCIAL
+  MODULES
+  DATA_SOURCES
+  DATA_AVAILABILITY
+  GOALS
+  USERS
+  REVIEW
+}
+
+enum DataAvailabilityStatus {
+  NA
+  SEM_DADOS
+  COM_DADOS
+}
+
+enum DataImportStatus {
+  DRAFT
+  READY
+  IMPORTED
+  REJECTED
+}
+
+enum DataValidationStatus {
+  PENDING
+  VALID
+  WARNING
+  INVALID
 }

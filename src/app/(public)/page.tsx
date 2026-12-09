@@ -17,9 +17,20 @@
         </p>
 
         <div className="mt-10">
-          <span className="inline-flex rounded-full border border-green-200 bg-green-50 px-4 py-2 text-sm font-medium text-green-900">
-            Plataforma em desenvolvimento
-          </span>
+          <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <a
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-green-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-green-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-800"
+              href="/entrar"
+            >
+              Entrar
+            </a>
+            <a
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-800"
+              href="/inicializar"
+            >
+              Configurar empresa
+            </a>
+          </div>
         </div>
       </section>
     </main>

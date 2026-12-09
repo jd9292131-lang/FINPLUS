@@ -117,6 +117,13 @@ export async function POST(request: Request) {
         },
       });
 
+      await tx.companySettings.create({
+        data: {
+          companyId: company.id,
+          permissionMode: "SIMPLE",
+        },
+      });
+
       await tx.companyMembership.create({
         data: {
           userId: user.id,
